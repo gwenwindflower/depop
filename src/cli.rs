@@ -1,6 +1,8 @@
 use crate::selection::{Language, SelectionError, SelectionRequest, Synchronizer};
-use clap::{Args, Parser, ValueHint};
+use clap::{Args, CommandFactory, Parser, Subcommand, ValueHint};
+use clap_complete::Shell;
 use std::collections::BTreeSet;
+use std::io;
 use std::path::PathBuf;
 
 const SELECTIONS_HELP: &str = concat!(
@@ -24,9 +26,13 @@ const SELECTIONS_HELP: &str = concat!(
     version,
     about = "Detect and sync every dependency ecosystem in a project",
     long_about = "Detect project manifests and sync their dependencies. By default every supported synchronizer is eligible. Any inclusion flag switches to opt-in selection; exclusion flags are applied last.",
-    after_help = SELECTIONS_HELP
+    after_help = SELECTIONS_HELP,
+    disable_help_subcommand = true
 )]
 pub struct Cli {
+    #[command(subcommand)]
+    pub command: Option<Command>,
+
     /// Print the commands without running them
     #[arg(long)]
     pub dry_run: bool,
@@ -46,7 +52,21 @@ pub struct Cli {
     pub directory: Option<PathBuf>,
 }
 
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Print a shell completion script to stdout
+    Completions {
+        #[arg(value_name = "SHELL")]
+        shell: Shell,
+    },
+}
+
 impl Cli {
+    pub fn write_completions(shell: Shell, out: &mut impl io::Write) {
+        let mut command = Self::command().mut_args(|arg| arg.hide(false));
+        clap_complete::generate(shell, &mut command, "depop", out);
+    }
+
     pub fn selected_synchronizers(&self) -> Result<BTreeSet<Synchronizer>, SelectionError> {
         let mut request = SelectionRequest::default();
         self.include.apply(&mut request);
@@ -69,35 +89,35 @@ struct IncludeFlags {
     #[arg(long, hide = true)]
     rust: bool,
 
-    /// Include uv
+    /// Sync uv
     #[arg(long, hide = true)]
     uv: bool,
 
-    /// Include deno
+    /// Sync deno
     #[arg(long, hide = true)]
     deno: bool,
 
-    /// Include bun
+    /// Sync bun
     #[arg(long, hide = true)]
     bun: bool,
 
-    /// Include aube
+    /// Sync aube
     #[arg(long, hide = true)]
     aube: bool,
 
-    /// Include pnpm
+    /// Sync pnpm
     #[arg(long, hide = true)]
     pnpm: bool,
 
-    /// Include npm when established by package.json or package-lock.json
+    /// Sync npm when established by package.json or package-lock.json
     #[arg(long, hide = true)]
     npm: bool,
 
-    /// Include cargo
+    /// Sync Cargo dependencies
     #[arg(long, hide = true)]
     cargo: bool,
 
-    /// Include Go modules
+    /// Sync Go modules
     #[arg(long, hide = true)]
     go: bool,
 }
@@ -136,47 +156,47 @@ impl IncludeFlags {
 
 #[derive(Args, Debug)]
 struct ExcludeFlags {
-    /// Exclude Python synchronizers
+    /// Skip Python dependencies
     #[arg(long, hide = true)]
     no_python: bool,
 
-    /// Exclude TypeScript and JavaScript synchronizers
+    /// Skip TypeScript and JavaScript dependencies
     #[arg(long, hide = true)]
     no_typescript: bool,
 
-    /// Exclude Rust synchronizers
+    /// Skip Rust dependencies
     #[arg(long, hide = true)]
     no_rust: bool,
 
-    /// Exclude uv
+    /// Skip uv
     #[arg(long, hide = true)]
     no_uv: bool,
 
-    /// Exclude deno
+    /// Skip deno
     #[arg(long, hide = true)]
     no_deno: bool,
 
-    /// Exclude bun
+    /// Skip bun
     #[arg(long, hide = true)]
     no_bun: bool,
 
-    /// Exclude aube
+    /// Skip aube
     #[arg(long, hide = true)]
     no_aube: bool,
 
-    /// Exclude pnpm
+    /// Skip pnpm
     #[arg(long, hide = true)]
     no_pnpm: bool,
 
-    /// Exclude npm
+    /// Skip npm
     #[arg(long, hide = true)]
     no_npm: bool,
 
-    /// Exclude cargo
+    /// Skip Cargo dependencies
     #[arg(long, hide = true)]
     no_cargo: bool,
 
-    /// Exclude Go modules
+    /// Skip Go modules
     #[arg(long, hide = true)]
     no_go: bool,
 }

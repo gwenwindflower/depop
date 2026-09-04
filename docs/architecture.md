@@ -37,12 +37,16 @@ Selection filters the eligible list, then PATH availability chooses the first in
 
 `Cargo.toml` plans `cargo fetch`. `go.mod` plans `go mod download`.
 
+## Shell completions
+
+`depop completions <shell>` writes a clap_complete script for bash, zsh, fish, elvish, or powershell to stdout. Selection flags are hidden in help, and clap_complete omits hidden args, so `Cli::write_completions` clears `hide` on every arg before generating. The built-in `help` subcommand is disabled to keep the surface to flags, a directory, and `completions`.
+
 ## Adding a synchronizer
 
 Keep each addition visible across the same narrow surfaces:
 
 1. Add the leaf to `Synchronizer`, `Synchronizer::ALL`, and `Synchronizer::executable`.
-2. Add matching inclusion and exclusion flags and mappings in `cli.rs`.
+2. Add matching inclusion and exclusion flags and mappings in `cli.rs`, plus a `SELECTIONS_HELP` row with the same wording as the flag doc comments.
 3. Add it to each applicable `Language::synchronizers` group.
 4. Express detection as plan construction in `plan.rs`; share `CommandSpec` and the existing host abstractions.
 5. Cover default selection, leaf opt-in, group expansion, exclusion, manifest detection, unavailable executables, and fallback order where applicable.

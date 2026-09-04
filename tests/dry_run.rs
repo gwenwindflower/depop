@@ -66,3 +66,19 @@ fn dry_run_prints_the_selected_polyglot_plan() {
     );
     assert_eq!(String::from_utf8(output.stderr).unwrap(), "");
 }
+
+#[test]
+fn completions_cover_selection_flags_for_every_requested_shell() {
+    for shell in ["bash", "zsh", "fish"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_depop"))
+            .args(["completions", shell])
+            .output()
+            .unwrap();
+
+        assert!(output.status.success(), "{shell} completions failed");
+        let script = String::from_utf8(output.stdout).unwrap();
+        for flag in ["dry-run", "typescript", "no-aube", "no-go"] {
+            assert!(script.contains(flag), "{shell} completions omit {flag}");
+        }
+    }
+}
