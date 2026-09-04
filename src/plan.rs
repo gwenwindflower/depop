@@ -155,22 +155,24 @@ fn plan_typescript(
 
 fn node_candidates(plan: &mut SyncPlan, project: &impl ProjectFiles) -> Vec<Synchronizer> {
     if let Some(manager) = package_manager_field(plan, project) {
-        return match manager.as_str() {
-            "bun" => vec![Synchronizer::Bun],
-            "npm" => vec![Synchronizer::Npm],
-            "pnpm" | "aube" => vec![Synchronizer::Aube, Synchronizer::Pnpm],
+        let pinned = match manager.as_str() {
+            "aube" => Synchronizer::Aube,
+            "bun" => Synchronizer::Bun,
+            "npm" => Synchronizer::Npm,
+            "pnpm" => Synchronizer::Pnpm,
             "yarn" => {
                 plan.notices
                     .push("skipping node: yarn projects are not supported".into());
-                Vec::new()
+                return Vec::new();
             }
             _ => {
                 plan.notices.push(format!(
                     "unrecognized packageManager '{manager}'; trying aube, then pnpm"
                 ));
-                vec![Synchronizer::Aube, Synchronizer::Pnpm]
+                return UNPINNED_NODE_CANDIDATES.to_vec();
             }
         };
+        return pinned.with_drop_in_alternatives();
     }
 
     if project.exists("bun.lock") || project.exists("bun.lockb") {
@@ -182,9 +184,11 @@ fn node_candidates(plan: &mut SyncPlan, project: &impl ProjectFiles) -> Vec<Sync
     } else if project.exists("package-lock.json") {
         vec![Synchronizer::Npm]
     } else {
-        vec![Synchronizer::Aube, Synchronizer::Pnpm]
+        UNPINNED_NODE_CANDIDATES.to_vec()
     }
 }
+
+const UNPINNED_NODE_CANDIDATES: [Synchronizer; 2] = [Synchronizer::Aube, Synchronizer::Pnpm];
 
 fn package_manager_field(plan: &mut SyncPlan, project: &impl ProjectFiles) -> Option<String> {
     let Ok(package_json) = project.read("package.json") else {
@@ -351,9 +355,74 @@ mod tests {
     }
 
     #[test]
-    fn aube_is_preferred_for_pnpm_projects() {
+    fn pinned_pnpm_is_honored_over_aube() {
         let fixture = Fixture::default()
             .file("package.json", r#"{"packageManager":"pnpm@10.0.0"}"#)
+            .executable("aube")
+            .executable("pnpm");
+
+        let plan = build_sync_plan(&fixture, &selected(Synchronizer::ALL), &fixture);
+
+        assert_eq!(
+            plan.commands,
+            vec![CommandSpec::new("node", "pnpm", ["install"])]
+        );
+    }
+
+    #[test]
+    fn pinned_aube_is_honored_over_pnpm() {
+        let fixture = Fixture::default()
+            .file("package.json", r#"{"packageManager":"aube@0.3.0"}"#)
+            .executable("aube")
+            .executable("pnpm");
+
+        let plan = build_sync_plan(&fixture, &selected(Synchronizer::ALL), &fixture);
+
+        assert_eq!(
+            plan.commands,
+            vec![CommandSpec::new("node", "aube", ["install"])]
+        );
+    }
+
+    #[test]
+    fn deselected_pinned_manager_yields_to_its_drop_in() {
+        let fixture = Fixture::default()
+            .file("package.json", r#"{"packageManager":"pnpm@10.0.0"}"#)
+            .executable("aube")
+            .executable("pnpm");
+        let without_pnpm = selected(
+            Synchronizer::ALL
+                .into_iter()
+                .filter(|synchronizer| *synchronizer != Synchronizer::Pnpm),
+        );
+
+        let plan = build_sync_plan(&fixture, &without_pnpm, &fixture);
+
+        assert_eq!(
+            plan.commands,
+            vec![CommandSpec::new("node", "aube", ["install"])]
+        );
+    }
+
+    #[test]
+    fn missing_pinned_manager_yields_to_its_drop_in() {
+        let fixture = Fixture::default()
+            .file("package.json", r#"{"packageManager":"pnpm@10.0.0"}"#)
+            .executable("aube");
+
+        let plan = build_sync_plan(&fixture, &selected(Synchronizer::ALL), &fixture);
+
+        assert_eq!(
+            plan.commands,
+            vec![CommandSpec::new("node", "aube", ["install"])]
+        );
+        assert!(plan.notices.is_empty());
+    }
+
+    #[test]
+    fn unpinned_package_json_prefers_aube() {
+        let fixture = Fixture::default()
+            .file("package.json", "{}")
             .executable("aube")
             .executable("pnpm");
 

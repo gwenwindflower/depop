@@ -26,12 +26,15 @@ Deno manifests plan `deno install` independently. A `package.json` project resol
 | --- | --- |
 | `packageManager: bun` or bun lockfile | bun |
 | `packageManager: npm` or `package-lock.json` | npm |
-| `packageManager: pnpm` or `packageManager: aube` | aube, pnpm |
+| `packageManager: pnpm` | pnpm, aube |
+| `packageManager: aube` | aube, pnpm |
 | No declaration or recognized lockfile | aube, pnpm |
 | Unsupported `packageManager` value | aube, pnpm, with a notice |
 | Yarn declaration or lockfile | none, with a notice |
 
 Selection filters the eligible list, then PATH availability chooses the first installed candidate. npm never joins the generic fallback list.
+
+A pinned manager's list is itself followed by `Synchronizer::drop_in_alternatives`, the managers that consume the same lockfile. This keeps a configured project on its own tool by default while `--no-pnpm` or a missing binary still lands on a compatible install, and it is the extension point for runtimes with several interchangeable managers.
 
 ### Rust and Go
 
@@ -45,7 +48,7 @@ Selection filters the eligible list, then PATH availability chooses the first in
 
 Keep each addition visible across the same narrow surfaces:
 
-1. Add the leaf to `Synchronizer`, `Synchronizer::ALL`, and `Synchronizer::executable`.
+1. Add the leaf to `Synchronizer`, `Synchronizer::ALL`, and `Synchronizer::executable`; declare `drop_in_alternatives` when it shares a lockfile with an existing manager.
 2. Add matching inclusion and exclusion flags and mappings in `cli.rs`, plus a `SELECTIONS_HELP` row with the same wording as the flag doc comments.
 3. Add it to each applicable `Language::synchronizers` group.
 4. Express detection as plan construction in `plan.rs`; share `CommandSpec` and the existing host abstractions.

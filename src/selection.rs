@@ -37,6 +37,21 @@ impl Synchronizer {
             Self::Uv => "uv",
         }
     }
+
+    /// Package managers that consume the same lockfile and can stand in when this one is deselected or not on PATH.
+    pub const fn drop_in_alternatives(self) -> &'static [Self] {
+        match self {
+            Self::Aube => &[Self::Pnpm],
+            Self::Pnpm => &[Self::Aube],
+            _ => &[],
+        }
+    }
+
+    pub fn with_drop_in_alternatives(self) -> Vec<Self> {
+        std::iter::once(self)
+            .chain(self.drop_in_alternatives().iter().copied())
+            .collect()
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

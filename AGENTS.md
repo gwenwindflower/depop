@@ -6,7 +6,8 @@
 
 - With no selection flags, every synchronizer is eligible. Any inclusion flag switches selection to opt-in; exclusions subtract last; an empty result is a usage error.
 - Language flags expand to synchronizer sets. Keep leaf flags independently composable with language flags.
-- Plan at most one Node package-manager command for `package.json`. Prefer aube, then pnpm; npm is eligible only when `packageManager` or `package-lock.json` establishes it.
+- Plan at most one Node package-manager command for `package.json`. A pinned `packageManager` leads its candidate list; its drop-in alternative (`Synchronizer::drop_in_alternatives`, aube and pnpm today) stands in only when the pinned manager is deselected or not on PATH. Unpinned projects prefer aube, then pnpm; npm is eligible only when `packageManager` or `package-lock.json` establishes it.
+- Model any runtime with interchangeable package managers (Python, Ruby) the same way: declare the drop-in relation on `Synchronizer`, and let the pinned manager, selection, then PATH decide in that order.
 - Selection flags are hidden from `--help` and rendered only through `SELECTIONS_HELP`. `Cli::write_completions` unhides them because clap_complete skips hidden args, and their doc comments become completion descriptions, so keep the comments and the table saying the same thing.
 - Deno detection is independent from `package.json`, so a project may plan both Deno and Node commands.
 - Run every planned command even when one fails. Failures affect the exit code only under `--strict`; `--dry-run` never starts a process.

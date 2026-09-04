@@ -50,6 +50,7 @@ fn dry_run_prints_the_selected_polyglot_plan() {
     fixture.file("Cargo.toml", "[package]\nname = 'fixture'\n");
     fixture.executable("uv");
     fixture.executable("aube");
+    fixture.executable("pnpm");
     fixture.executable("cargo");
 
     let output = Command::new(env!("CARGO_BIN_EXE_depop"))
@@ -62,7 +63,7 @@ fn dry_run_prints_the_selected_polyglot_plan() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8(output.stdout).unwrap(),
-        "python: uv sync\nnode: aube install\nrust: cargo fetch\n"
+        "python: uv sync\nnode: pnpm install\nrust: cargo fetch\n"
     );
     assert_eq!(String::from_utf8(output.stderr).unwrap(), "");
 }
